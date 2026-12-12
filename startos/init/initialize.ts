@@ -21,7 +21,7 @@ export const initialize = sdk.setupOnInit(async (effects, kind) => {
       sdk.Mounts.of().mountVolume(walletMount),
       'wallet-init',
       async (sub) => {
-        await sub.execFail([signerBinary, 'init', '/wallet'])
+        await sub.execFail([signerBinary, 'init', walletMount.mountpoint])
       },
     )
     await store.write(effects, {

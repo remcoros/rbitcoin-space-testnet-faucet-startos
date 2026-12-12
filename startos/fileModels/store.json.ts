@@ -13,14 +13,28 @@ const client = z
 const code = z.string().regex(/^[0-9a-f]{64}$/)
 const epoch = z.string().regex(/^[0-9a-f]{32}$/)
 
+export const bounds = {
+  payout: { min: 1_000, max: 100_000_000 },
+  limit: { min: 1, max: 10_000 },
+  repeat_days: { min: 0, max: 36_500 },
+  min_age_months: { min: 0, max: 1_200 },
+  max_chain: { min: 1, max: 64 },
+  max_fee_rate: { min: 1, max: 1_000 },
+  max_fee: { min: 1, max: 1_000_000 },
+}
+
+function integer({ min, max }: { min: number; max: number }) {
+  return z.int().min(min).max(max)
+}
+
 export const policy = z.looseObject({
-  payout: z.int().min(1000).max(100_000_000),
-  limit: z.int().min(1).max(10_000),
-  repeat_days: z.int().min(0).max(36_500),
-  min_age_months: z.int().min(0).max(1_200),
-  max_chain: z.int().min(1).max(64),
-  max_fee_rate: z.int().min(1).max(1_000),
-  max_fee: z.int().min(1).max(1_000_000),
+  payout: integer(bounds.payout),
+  limit: integer(bounds.limit),
+  repeat_days: integer(bounds.repeat_days),
+  min_age_months: integer(bounds.min_age_months),
+  max_chain: integer(bounds.max_chain),
+  max_fee_rate: integer(bounds.max_fee_rate),
+  max_fee: integer(bounds.max_fee),
   maintenance: z.boolean(),
 })
 
@@ -72,6 +86,23 @@ export function canSignIn(settings: Settings) {
   )
 }
 
+export function payoutsEnabled(settings: Settings) {
+  return (
+    settings.enabled &&
+    !settings.recovery &&
+    !settings.retired &&
+    canSignIn(settings)
+  )
+}
+
+// Preserve unknown fields in the settings store, but the web process accepts
+// only these two values and must never receive other restored records.
+export function webClient(value: Settings['github']) {
+  return (
+    value && { client_id: value.client_id, client_secret: value.client_secret }
+  )
+}
+
 // Changing any setting invalidates the displayed quote and pauses spending.
 // A stale enable or approval must never undo a more recent pause.
 export async function changeSettings(
@@ -79,6 +110,7 @@ export async function changeSettings(
   change: (current: Settings) => Partial<Settings>,
   expectedVersion?: string,
 ) {
+  const version = newVersion()
   await store.update(effects, (value) => {
     const current = requireSettings(value)
     if (expectedVersion && current.version !== expectedVersion) {
@@ -88,11 +120,12 @@ export async function changeSettings(
       ...current,
       enabled: false,
       ...change(current),
-      version: newVersion(),
+      version,
     }
-    if (next.enabled && (next.recovery || next.retired || !canSignIn(next))) {
+    if (next.enabled && !payoutsEnabled(next)) {
       throw new Error(i18n('Check recovery, ingress and sign-in settings.'))
     }
     return next
   })
+  return version
 }

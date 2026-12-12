@@ -10,12 +10,12 @@ export const current = VersionInfo.of({
     de_DE:
       'Beide Architekturen verwenden denselben festgelegten Quellstand. Das Paket verlinkt direkt auf die Faucet-Anleitung.',
     pl_PL:
-      'Obie architektury korzystają z tej samej ustalonej wersji kodu. Pakiet zawiera bezpośredni odnośnik do instrukcji kranu.',
+      'Obie architektury korzystają z tej samej ustalonej wersji kodu. Pakiet zawiera bezpośredni odnośnik do instrukcji Testnet5 Faucet.',
     fr_FR:
-      'Les deux architectures utilisent la même révision du code. Le paquet renvoie directement au guide du robinet.',
+      'Les deux architectures utilisent la même révision du code. Le paquet renvoie directement au guide de Testnet5 Faucet.',
   },
   migrations: {
-    up: async ({ effects }) => {},
+    up: async () => {},
     down: IMPOSSIBLE,
   },
 })

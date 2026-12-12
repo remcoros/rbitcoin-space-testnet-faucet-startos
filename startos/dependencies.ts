@@ -1,6 +1,6 @@
 import { sdk } from './sdk'
 import { i18n } from './i18n'
-import { nodePackageId, nodeVersion } from './utils'
+import { nodePackageId, nodeVersions } from './utils'
 
 export const dependencies = sdk.Dependencies.of().addDependency(
   sdk.Dependency.required(nodePackageId, {
@@ -12,7 +12,7 @@ export const dependencies = sdk.Dependencies.of().addDependency(
       icon: 'assets/rbitcoin.png',
     },
     kind: 'running',
-    versionRange: '=' + nodeVersion,
+    versionRange: nodeVersions.map((v) => '=' + v).join(' || '),
     healthChecks: ['rpc', 'electrum', 'esplora'],
   }),
 )

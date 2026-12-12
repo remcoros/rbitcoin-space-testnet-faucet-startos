@@ -1,8 +1,8 @@
 import { z } from '@start9labs/start-sdk'
 import { i18n } from './i18n'
 import { testnet5Genesis } from './utils'
-import { signerStatus } from './admin'
-import { canSignIn, type Settings } from './fileModels/store.json'
+import { fundingWarning, signerStatus, type SignerStatus } from './admin'
+import { payoutsEnabled, type Settings } from './fileModels/store.json'
 
 const chain = z.looseObject({
   chain: z.string(),
@@ -88,20 +88,33 @@ export async function checkIndex(
       fetch(esplora + '/blocks/tip/height', options),
     ])
     const state = readiness.parse(await ready.json()).networks.testnet5
+    if (state.rpc !== 'ok')
+      return {
+        result: 'failure' as const,
+        message: i18n('Check Testnet5 RPC and credentials'),
+      }
+    if (!state.electrum)
+      return {
+        result: 'failure' as const,
+        message: i18n('Check the Electrum connection'),
+      }
+    if (ready.status !== 200) throw new Error('Explorer not ready')
+    if (!tip.ok || !/^\d+$/.test((await tip.text()).trim()))
+      return {
+        result: 'failure' as const,
+        message: i18n('Check Esplora and its block height'),
+      }
     if (state.address_index === 'unknown')
       return {
         result: 'starting' as const,
         waiting: true,
         message: i18n('Waiting for the address history index'),
       }
-    if (
-      state.rpc !== 'ok' ||
-      state.address_index !== 'on' ||
-      !state.electrum ||
-      !tip.ok ||
-      !/^\d+$/.test((await tip.text()).trim())
-    )
-      throw new Error('Index not ready')
+    if (state.address_index !== 'on')
+      return {
+        result: 'failure' as const,
+        message: i18n('Enable the address history index'),
+      }
     return {
       result: 'success' as const,
       message: i18n('Electrum, Esplora and the address index are ready'),
@@ -117,13 +130,20 @@ export async function checkIndex(
 }
 
 export function signerChecks(settings: Settings) {
-  // Coalesce concurrent checks into one wallet scan. Do not retain stale data.
+  // The socket has its own deadline. A canceled check only stops its own wait.
   let pending: ReturnType<typeof signerStatus> | undefined
   function read(signal: AbortSignal) {
-    pending ??= signerStatus(settings.version, 'status', signal).finally(() => {
+    signal.throwIfAborted()
+    const scan = (pending ??= signerStatus(settings.version).finally(() => {
       pending = undefined
+    }))
+    return new Promise<SignerStatus>((resolve, reject) => {
+      const cancel = () => reject(signal.reason)
+      signal.addEventListener('abort', cancel, { once: true })
+      scan
+        .then(resolve, reject)
+        .finally(() => signal.removeEventListener('abort', cancel))
     })
-    return pending
   }
   const offline = {
     result: 'failure' as const,
@@ -135,7 +155,7 @@ export function signerChecks(settings: Settings) {
         const value = await read(signal)
         if (
           value.recovery !== settings.recovery ||
-          value.paused !== !settings.enabled
+          value.paused !== !payoutsEnabled(settings)
         )
           return offline
         return {
@@ -148,19 +168,14 @@ export function signerChecks(settings: Settings) {
     },
     funding: async (signal: AbortSignal) => {
       try {
-        const { spendable, node_ready, deposits_limited, can_enable } =
-          await read(signal)
-        if (deposits_limited)
+        const state = await read(signal)
+        const { spendable, can_enable, pending, unresolved } = state
+        const warning = fundingWarning(state)
+        if (warning || spendable === null)
           return {
             result: 'failure' as const,
-            message: i18n(
-              'Deposit scan incomplete. Only recorded change is available. Check the node before funding or retiring',
-            ),
-          }
-        if (!node_ready || spendable === null)
-          return {
-            result: 'failure' as const,
-            message: i18n('Balance unknown. Check the node and index'),
+            message:
+              warning ?? i18n('Balance unknown. Check the node and index'),
           }
         if (settings.retired)
           return {
@@ -170,7 +185,10 @@ export function signerChecks(settings: Settings) {
         if (spendable < settings.policy.payout)
           return {
             result: 'failure' as const,
-            message: i18n('Add confirmed Testnet5 funds'),
+            message:
+              pending || unresolved
+                ? i18n('Funds are reserved. Reconcile pending payments')
+                : i18n('Add confirmed Testnet5 funds'),
           }
         if (!can_enable && !settings.recovery)
           return {
@@ -193,11 +211,15 @@ export function signerChecks(settings: Settings) {
         }
       if (settings.retired)
         return { result: 'disabled' as const, message: i18n('Faucet retired') }
-      if (!settings.enabled)
-        return { result: 'disabled' as const, message: i18n('Payouts paused') }
       try {
         const state = await read(signal)
-        if (!state.node_ready || !canSignIn(settings))
+        if (!settings.enabled && !state.paused) return offline
+        if (state.paused && (!settings.enabled || payoutsEnabled(settings)))
+          return {
+            result: 'disabled' as const,
+            message: i18n('Payouts paused'),
+          }
+        if (!state.node_ready || !payoutsEnabled(settings))
           return {
             result: 'failure' as const,
             message: i18n('Check Testnet5 and sign-in settings'),

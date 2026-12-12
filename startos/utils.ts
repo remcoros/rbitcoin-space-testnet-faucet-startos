@@ -1,11 +1,12 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import * as fs from 'node:fs/promises'
-import { isIP } from 'node:net'
+import { BlockList, isIP } from 'node:net'
 import { sdk } from './sdk'
 
 export const uiPort = 8086
+export const readerPort = 18353
 export const nodePackageId = 'rbitcoin-testnet5'
-export const nodeVersion = '0.10.2:0'
+export const nodeVersions = ['0.10.2:0', '0.10.2:1']
 export const nodePorts = { rpc: 18352, electrum: 50005, esplora: 3005 }
 export const cookieMountpoint = '/mnt/rbitcoin-testnet5'
 export const cookiePath = cookieMountpoint + '/.cookie'
@@ -50,14 +51,21 @@ export function validOrigin(value: string) {
   }
 }
 
+// BlockList matches the IPv4 rules against mapped IPv6 literals too.
+const invalidPeers = new BlockList()
+invalidPeers.addAddress('0.0.0.0')
+invalidPeers.addAddress('255.255.255.255')
+invalidPeers.addAddress('::', 'ipv6')
+invalidPeers.addSubnet('224.0.0.0', 4)
+invalidPeers.addSubnet('ff00::', 8, 'ipv6')
+
 export function validPeer(value: string) {
-  if (value.includes('%')) return false
   const family = isIP(value)
-  if (family === 6) {
-    const normalized = new URL('http://[' + value + ']').hostname
-    return !['[::]', '[::ffff:0:0]', '[::ffff:ffff:ffff]'].includes(normalized)
-  }
-  return family === 4 && !['0.0.0.0', '255.255.255.255'].includes(value)
+  return (
+    family !== 0 &&
+    !value.includes('%') &&
+    !invalidPeers.check(value, family === 6 ? 'ipv6' : 'ipv4')
+  )
 }
 
 export async function writableDirectory(path: string) {

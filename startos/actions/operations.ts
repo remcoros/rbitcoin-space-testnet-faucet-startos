@@ -1,7 +1,14 @@
 import { z } from '@start9labs/start-sdk'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
-import { admin, preview, signerStatus, sweep } from '../admin'
+import {
+  admin,
+  savePaused,
+  fundingWarning,
+  preview,
+  signerStatus,
+  sweep,
+} from '../admin'
 import {
   canSignIn,
   changeSettings,
@@ -57,13 +64,7 @@ export function inspect(op: 'status' | 'reconcile') {
       return {
         version: '1',
         title,
-        message: s.deposits_limited
-          ? i18n(
-              'Deposit scan incomplete. Only recorded change is available. Check the node before funding or retiring',
-            )
-          : s.node_ready
-            ? null
-            : i18n('Balance unknown. Check the node and index'),
+        message: fundingWarning(s, true),
         result: {
           type: 'group',
           value: [
@@ -100,23 +101,52 @@ export const pause = sdk.Action.withoutInput(
     warning: i18n('Payments already sent cannot be canceled.'),
   },
   async ({ effects }) => {
-    await changeSettings(effects, () => ({}))
+    return {
+      version: '1',
+      title: await savePaused(effects),
+      message: null,
+      result: null,
+    }
   },
 )
 
+const providers = ['github', 'discord', 'x'] as const
 const publicStatus = z.looseObject({
   secure: z.literal(true),
   version: z.string(),
-  providers: z.array(z.enum(['github', 'discord', 'x'])).nonempty(),
+  providers: z.array(z.string()),
 })
 
-// This probe runs only on an explicit enable request. TLS validation and the
-// random configuration version check bind the public site to this installation.
+// Bound the decoded body regardless of Content-Length or compression.
+async function readStatus(response: Response) {
+  if (!response.ok || !response.body) {
+    await response.body?.cancel()
+    throw new Error('Invalid response')
+  }
+  const reader = response.body.getReader()
+  const body = Buffer.alloc(16_384)
+  let size = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (size + value.byteLength > body.length) {
+      await reader.cancel()
+      throw new Error('Oversized response')
+    }
+    body.set(value, size)
+    size += value.byteLength
+  }
+  return publicStatus.parse(JSON.parse(body.toString('utf8', 0, size)))
+}
+
+// Probe only the explicitly configured HTTPS origin. A matching installation
+// must advertise exactly the configured providers, without duplicates.
 async function verifyIngress(settings: Settings) {
-  const error = new Error(
-    i18n('Check the HTTPS origin, trusted proxy and providers.'),
-  )
-  if (!canSignIn(settings)) throw error
+  if (!canSignIn(settings))
+    throw new Error(
+      i18n('Check the HTTPS origin, trusted proxy and providers.'),
+    )
+  let result: z.infer<typeof publicStatus>
   try {
     const response = await fetch(settings.origin + '/testnet5/app/faucet', {
       redirect: 'error',
@@ -124,16 +154,26 @@ async function verifyIngress(settings: Settings) {
       cache: 'no-store',
       credentials: 'omit',
     })
-    if (!response.ok) throw error
-    const result = publicStatus.parse(await response.json())
-    if (
-      result.version !== settings.version ||
-      !result.providers.some((p) => settings[p])
-    )
-      throw error
+    result = await readStatus(response)
   } catch {
-    throw error
+    throw new Error(
+      i18n(
+        'Check the HTTPS origin and trusted proxy. The site did not return a secure faucet status.',
+      ),
+    )
   }
+  if (result.version !== settings.version)
+    throw new Error(i18n('Settings changed. Review them and try again.'))
+  const expected = providers.filter((p) => settings[p])
+  if (
+    result.providers.length !== expected.length ||
+    !expected.every((p) => result.providers.includes(p))
+  )
+    throw new Error(
+      i18n(
+        'The sign-in providers on the site do not match StartOS. Check each provider.',
+      ),
+    )
 }
 
 export const enable = sdk.Action.withInput(
@@ -178,6 +218,9 @@ export const finishRecovery = sdk.Action.withInput(
   {
     ...operation,
     name: i18n('Complete recovery'),
+    warning: i18n(
+      'Wallet scans can recover coins but cannot restore missing claim records. Inspect funding before continuing.',
+    ),
     description: i18n(
       'Recheck saved transactions and release the recovery lock. Payments stay paused.',
     ),
@@ -197,7 +240,13 @@ export const finishRecovery = sdk.Action.withInput(
     const current = requireSettings(await store.read().once())
     if (!current.recovery) throw new Error(i18n('No recovery in progress.'))
     const s = await signerStatus(current.version, 'reconcile')
-    if (!s.node_ready || !s.recovery || !s.paused)
+    if (
+      !s.node_ready ||
+      s.spendable === null ||
+      s.deposits_limited ||
+      !s.recovery ||
+      !s.paused
+    )
       throw new Error(i18n('Check the node and reconcile transactions.'))
     // A reconcile request checks a bounded batch. Keep all spending disabled
     // until the signer has observed every transaction for this restore.
@@ -230,30 +279,16 @@ export const retire = sdk.Action.withInput(
   async () => ({}),
   async ({ effects }) => {
     const current = requireSettings(await store.read().once())
-    const s = await signerStatus(current.version)
-    if (
-      current.enabled ||
-      current.recovery ||
-      !s.paused ||
-      s.pending ||
-      s.unresolved ||
-      s.unconfirmed ||
-      s.deposits_limited ||
-      !s.node_ready
-    )
-      throw new Error(
-        i18n('Pause payouts and reconcile outstanding payments first.'),
-      )
+    await requireSettled(current)
     await changeSettings(effects, () => ({ retired: true }), current.version)
   },
 )
 
-async function requireRetired() {
-  const current = requireSettings(await store.read().once())
-  if (!current.retired || current.enabled || current.recovery)
-    throw new Error(i18n('Retire the faucet before sweeping.'))
+async function requireSettled(current: Settings) {
   const s = await signerStatus(current.version)
   if (
+    current.enabled ||
+    current.recovery ||
     !s.paused ||
     s.recovery ||
     !s.node_ready ||
@@ -265,6 +300,13 @@ async function requireRetired() {
     throw new Error(
       i18n('Pause payouts and reconcile outstanding payments first.'),
     )
+}
+
+async function requireRetired() {
+  const current = requireSettings(await store.read().once())
+  if (!current.retired)
+    throw new Error(i18n('Retire the faucet before sweeping.'))
+  await requireSettled(current)
   return current.version
 }
 

@@ -9,7 +9,7 @@
 
 ## Getting set up
 
-1. Install **rbitcoin Testnet5** first. Under **Client APIs**, enable **JSON-RPC**, **Electrum server** and **Esplora REST API**. If the node prompts you, run **Generate RPC credentials**. Under **Indexes**, enable **Address history index**. Wait for the node and index to synchronize.
+1. Install **rbitcoin Testnet5** version `0.10.2:0` or `0.10.2:1` first. Under **Client APIs**, enable **JSON-RPC**, **Electrum server** and **Esplora REST API**. If the node prompts you, run **Generate RPC credentials**. Under **Indexes**, enable **Address history index**. Wait for the node and index to synchronize.
 2. Open **Testnet5 explorer and faucet**. You can browse without signing in. Use **Faucet** in the navigation to see the current payment amount and availability.
 3. Use a dedicated hostname with a valid HTTPS certificate. Route it to the single website, preserving the Host header, paths, query strings and WebSocket upgrades. Have your proxy replace the forwarded scheme with the actual client scheme. Disable caching and request logging for `/auth/*` and `/testnet5/app/faucet*`.
 4. In **Configure HTTPS**, enter the origin without a trailing slash, such as `https://testnet5.info`, and the IP of the proxy that connects directly to this service. Check that direct clients cannot impersonate the proxy by setting forwarded headers. If you cannot distinguish the proxy from other clients, leave both fields blank.
@@ -23,7 +23,9 @@
 | Discord | `https://testnet5.info/auth/callback/discord` |
 | X | `https://testnet5.info/auth/callback/x` |
 
-By default everyone behind the same proxy shares the explorer’s limits on requests and live updates. With a Cloudflare tunnel you can turn on **Use Cloudflare visitor IPs for explorer limits** in **Configure HTTPS**. First verify that Cloudflare replaces any visitor-supplied `CF-Connecting-IP` header and that only your isolated proxy can forward it to the explorer. Leave it off if unsure. This does not change sign-in or payout rules.
+GitHub must return a token with an empty scope. If GitHub sign-in fails, check whether a shared application already has broader permissions before changing it.
+
+By default everyone behind the same proxy shares the explorer’s limits on requests, live updates and 32 pending sign-ins. With a Cloudflare tunnel you can turn on **Use Cloudflare visitor IPs for explorer limits** in **Configure HTTPS**. First verify that Cloudflare replaces any visitor-supplied `CF-Connecting-IP` header and that only your isolated proxy can forward it to the explorer. Leave it off if unsure. Account age and payout rules stay the same.
 
 Sign-in makes outbound connections to the selected providers. If you use a tunnel to hide your server’s address, route outbound traffic through a suitable gateway too.
 
@@ -39,13 +41,15 @@ Sign-in makes outbound connections to the selected providers. If you use a tunne
 
 If pending or unresolved payments reserve all available funds, **Enable payouts** can still allow the signer to retry those transfers. The node must be ready. New claims require enough spendable funds for the payout and fee.
 
-Use **Pause payouts** to stop new payments and automatic retries. Visitors can still read their receipts. Use **Reconcile transactions** to check uncertain payments before retrying. When payments are enabled, it can resend an existing transaction. A confirmed transfer cannot be undone.
+Use **Pause payouts** to stop new payments and automatic retries. Wait for confirmation from the signer. If you see **Pausing payouts** or a timeout, check the wallet and claim status before assuming payments have stopped. A stopped service saves the pause for its next start. Visitors can still read their receipts. Use **Reconcile transactions** to check uncertain payments before retrying. When payments are enabled, it can resend an existing transaction. A confirmed transfer cannot be undone.
+
+If the browser shows **Checking payment**, wait for the receipt check. Retry only the same request if offered. Local acceptance means your node has the transaction. Confirmation and visibility on other nodes can take longer.
 
 ## Recovering from a backup
 
 Keep regular backups, especially after payments and credential changes. A backup contains wallet keys and sign-in secrets. Keep it private.
 
-After restoring, leave any other copy stopped. Run **Inspect funding** and **Reconcile transactions**. Check **Transactions left to check** and repeat reconciliation until the count reaches zero. Changing settings during recovery starts that review again. Compare payment counts and records with the original wallet, and check for payments made since the backup. The chain alone cannot recover which accounts already claimed. If in doubt, keep payouts paused.
+After restoring, leave any other copy stopped. Run **Inspect funding** and **Reconcile transactions**. Check **Transactions left to check** and repeat reconciliation until the count reaches zero. Changing settings during recovery starts that review again. Compare payment counts and records with the original wallet, and check for payments made since the backup. The wallet checks both its receiving and change addresses. If a scan is incomplete, check the node and address index before continuing. A history warning means the signer found confirmed change missing from this backup. The warning can disappear after spending. The chain alone cannot recover which accounts already claimed. If in doubt, keep payouts paused.
 
 Use **Complete recovery** only after that review. It leaves payments paused. Recheck the HTTPS route and credentials before choosing **Enable payouts**.
 

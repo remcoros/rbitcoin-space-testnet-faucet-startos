@@ -27,7 +27,7 @@ The sections below cover the operator controls and the package's runtime contrac
 
 ## Image and Container Runtime
 
-The explorer and signer share an image and run as UID and GID 65532 in separate containers. The [image specification](startos/manifest/image.json) pins the application commit. The [faucet guide](https://github.com/remcoros/rbitcoin-space/blob/testnet5-faucet/docs/FAUCET.md) covers the trust boundary and payment recovery.
+The explorer, private RPC reader and signer share an image and run as UID and GID 65532 in separate containers. The [image specification](startos/manifest/image.json) pins the application commit. The [faucet guide](https://github.com/remcoros/rbitcoin-space/blob/testnet5-faucet/docs/FAUCET.md) covers the trust boundary and payment recovery.
 
 Build inside a [StartOS packaging workspace](https://docs.start9.com/packaging/environment-setup.html) with Git, jq and Docker Buildx. For both platforms on an x86 host, run the following in the package directory.
 
@@ -43,20 +43,21 @@ With `ociLayout` selected, Make archives the exact commit from `../rbitcoin-spac
 Release builds select a public GHCR image by digest. The tag workflow verifies anonymous access, the index digest and the source commit on both architectures before the package build can use the signing key. See [UPDATING.md](UPDATING.md) for the switch to a published image.
 
 - `explorer` uses the image entrypoint, `/usr/local/bin/rbitcoin-space`, to serve Solid assets, explorer requests, sign-in, claims and receipts.
-- `signer` runs `/usr/local/bin/faucet-signer`. It owns the wallet and journal. The daemons have independent readiness checks and no startup ordering between them. The signer may restart without taking explorer browsing down.
+- `rpc-reader` runs `/usr/local/bin/faucet-signer rpc-reader` on `127.0.0.1:18353`. It accepts a temporary password, restricts calls to the explorer's RPC methods and reads the node cookie for each request. The explorer starts after this listener is ready.
+- `signer` runs `/usr/local/bin/faucet-signer`. It owns the wallet and journal. The signer starts independently of the website. The signer may restart without taking explorer browsing down.
 - `wallet-init` runs the signer’s `init /wallet` command in a temporary subcontainer only on fresh install.
 
 ## Volume and Data Layout
 
-The web process cannot mount the wallet, management socket or StartOS settings. A read-only directory mount lets it connect to the claim socket without replacing that socket.
+The web process has no mount for the node cookie, wallet, management socket or StartOS settings. A read-only directory mount lets it connect to the claim socket without replacing that socket.
 
 | Volume | Mounts | Contents |
 | --- | --- | --- |
 | `startos` | None | Private `store.json` with settings and installation identity |
-| `wallet` | Signer and install helper at `/wallet`, read-write | `wallet.key`, `journal.sqlite` and SQLite side files |
+| `wallet` | Signer and install helper at `/wallet`, read-write | `wallet.key`, `journal.sqlite` with SQLite side files and the paused policy marker |
 | `history` | Explorer at `/data`, read-write | Rebuildable explorer history |
 | `runtime` | Separate `web` and `signer` directories each at `/settings`, read-only | Generated launch settings |
-| `runtime` | `claims` at `/run/faucet` in both containers, writable only by signer | `claims.sock` accepts status and constrained claims |
+| `runtime` | `claims` at `/run/faucet` in both containers, writable only by signer | `claims.sock` accepts status, account-bound receipt lookups and constrained claims |
 | `runtime` | `admin` at `/admin` in signer only, read-write | `admin.sock` serves operator requests from StartOS |
 
 ## File Models
@@ -69,15 +70,15 @@ Startup regenerates `web.json` with the origin, trusted peer, provider credentia
 
 ## Dependencies
 
-**rbitcoin Testnet5** is required. The package checks the provider version and exported volume, then resolves the current bridge addresses of `rpc`, `electrum` and `esplora`. Those three checks must be healthy on the node. Enable the script-hash index for address lookups.
+**rbitcoin Testnet5** version `0.10.2:0` or `0.10.2:1` is required. The package checks the provider version and exported volume, then resolves the current bridge addresses of `rpc`, `electrum` and `esplora`. Those three checks must be healthy on the node. Enable the script-hash index for address lookups.
 
-The signer mounts the node's `public` directory read-only at `/mnt/rbitcoin-testnet5`, mapping the root-owned RPC cookie to the signer UID. StartOS reads `.cookie` through that mount and passes the credentials to the explorer at launch. A reactive read watches replacements and restarts the daemons with fresh credentials. A missing provider, binding or cookie leaves a failing node check until the prerequisite is restored.
+The signer and RPC reader each mount the node's `public` directory read-only at `/mnt/rbitcoin-testnet5`, mapping the root-owned RPC cookie to UID 65532. StartOS reads the cookie through the signer mount for its private node health check. A reactive read tracks replacements. A missing provider, binding or cookie leaves a failing node check. Both supported node versions use a common RPC credential. The explorer receives only a temporary loopback password. The RPC reader has no wallet, application settings or socket mounts.
 
 ## Network Access and Interfaces
 
 `website` is the only interface. It serves HTTP and WebSocket upgrades on port 8086 with a StartOS TLS binding preferring port 8447. HTTP proxy processing is disabled to preserve the tunnel's forwarded scheme. The application requires an exact HTTPS origin, Host and trusted immediate peer for sign-in. A peer shared with untrusted clients is unsuitable.
 
-By default tunnel visitors share the proxy's explorer limits. The optional Cloudflare setting passes only the exact configured IP in `TRUSTED_PROXIES` and selects `CF-Connecting-IP` in `TRUSTED_PROXY_HEADER`. Enable this only after verifying isolation of the immediate peer and that Cloudflare overwrites the header. It affects explorer rate limiting independently of OAuth checks. Both variables are absent when disabled.
+By default tunnel visitors share the proxy's explorer limits. The optional Cloudflare setting passes only the exact configured IP in `TRUSTED_PROXIES` and selects `CF-Connecting-IP` in `TRUSTED_PROXY_HEADER`. Enable this only after verifying isolation of the immediate peer and that Cloudflare overwrites the header. The trusted client address also determines the limit of 32 pending sign-ins per client. There are 1,024 pending slots in total. The account eligibility rules are unchanged. Both variables are absent when disabled.
 
 The Rust signer has no network listener. The explorer's public APIs remain accessible without sign-in. Request logging, client address logging, analytics, MCP and general transaction submission are disabled.
 
@@ -92,13 +93,13 @@ All actions are user-only. Settings writes are local and interrupt service brief
 | Action | Use and consequences |
 | --- | --- |
 | Configure HTTPS | Set a dedicated origin and exact proxy IP, or clear both with Cloudflare limits off. Repeating updates the settings and pauses payments. |
-| Configure sign-in · GitHub, Discord or X | Replace credentials or remove one provider. Secret fields never prefill. Other providers keep their settings. |
+| Configure sign-in · GitHub, Discord or X | Replace credentials or remove one provider. Secret fields never prefill. Other providers keep their settings. GitHub must report an empty scope. Missing or broader grants fail before profile lookup. |
 | Set operator account | Replace or remove the single repeat exception. Stores only the keyed account code. Existing history and all other limits remain in force. |
 | Preview payout policy | Stage limits and inspect the resulting total without changing active settings. Repeating replaces the previous code. |
 | Save payout policy | Apply the staged policy once within ten minutes. Rejects stale approvals and pauses payouts. |
 | Inspect funding | Read the return address, spendable balance, reserved slots and transaction counts without changing state. |
 | Enable payouts | Check the configured site over HTTPS without redirects, match its configuration version and enabled providers, then check signer readiness and funds. Pending or unresolved payments may reserve all funds. A ready node then permits enabling retries of the saved transfers. New payments still need spendable funds. A later pause invalidates a concurrent enable request. |
-| Pause payouts | Disable signing and automatic rebroadcast. Repeated use is safe. Already submitted transactions can still confirm. |
+| Pause payouts | Wait for the running signer to confirm signing and automatic rebroadcast have stopped. The signer persists a pause marker for the old policy. Timeout means the stop is unconfirmed. When stopped, the service saves the pause for its next start. Already submitted transactions can still confirm. |
 | Reconcile transactions | Recheck saved transactions. May retry identical signed bytes while enabled or a previous retirement sweep when retired. Observe only during recovery. |
 | Complete recovery | Require operator review, a ready node and no unchecked transactions left for this restore. Releases the restore lock once and keeps signing paused. |
 | Retire faucet | After pausing and settling transactions, permanently close claims and hide return prompts. Sends nothing. |
@@ -115,6 +116,7 @@ Normal checks allow ten seconds for startup. Missing node prerequisites and the 
 
 | Check | Evidence and response |
 | --- | --- |
+| `rpc-reader` | Requires a listening loopback port. Check the RPC reader process and node cookie. |
 | `explorer` | Requires a successful HTTP response from `/testnet5/`. Check explorer logs and available storage. |
 | `node` | Authenticated genesis, chain and synchronization checks. Inspect the provider's RPC status and wait for block and header counts to agree. |
 | `index` | Explorer readiness must report working RPC, Electrum and address history. Esplora must return a numeric tip. Check the node APIs and index build. |
@@ -126,7 +128,7 @@ Normal checks allow ten seconds for startup. Missing node prerequisites and the 
 
 StartOS copies the complete `wallet` and `startos` volumes with the service stopped. Treat the backup as a spending secret. It includes the wallet, journal, signed transactions, input reservations, payout history, keyed identities, settings and provider credentials. It excludes rebuildable explorer history, the node, runtime files, sockets, approvals and sessions.
 
-Restore changes the configuration version, pauses spending and blocks automatic rebroadcast. The signer tracks unchecked records for this configuration version across restarts. Reconciliation checks batches. A settings change starts a fresh scan. Review unresolved reservations even when the remaining count is zero. Keep other signer copies stopped. Compare the backup date with later payments and resolve any uncertainty before completing recovery. A stale backup may lack eligibility history that cannot be reconstructed from the chain. Retain the original journal whenever possible.
+Restore changes the configuration version, pauses spending and blocks automatic rebroadcast. The signer checks both wallet addresses for confirmed coins. Unconfirmed change always needs a journal match. Unspent change missing from the journal triggers a history warning. This signal can disappear after spending. An incomplete scan blocks completion of recovery. The signer tracks unchecked records for this configuration version across restarts. Reconciliation checks batches. A settings change starts a fresh scan. Review unresolved reservations even when the remaining count is zero. Keep other signer copies stopped. Compare the backup date with later payments and resolve any uncertainty before completing recovery. A stale backup may lack eligibility history that cannot be reconstructed from the chain. Retain the original journal whenever possible.
 
 ## Limitations and Differences
 
@@ -145,7 +147,7 @@ These identifiers match the package's runtime definitions.
 package_id: rbitcoin-space-testnet-faucet
 image_specification: startos/manifest/image.json
 architectures: [x86_64, aarch64]
-subcontainers: [explorer, signer, wallet-init]
+subcontainers: [explorer, rpc-reader, signer, wallet-init]
 volumes:
   startos: null
   wallet: /wallet
@@ -155,6 +157,10 @@ file_models: [startos/store.json, runtime/policy-review.json]
 startos_managed_env_vars:
   - FAUCET_CONFIG
   - FAUCET_SIGNER_CONFIG
+  - NODE_RPC
+  - NODE_COOKIE
+  - READER_PORT
+  - READER_PASSWORD
   - LISTEN_ADDR
   - SITE_NAME
   - SITE_URL
@@ -194,5 +200,5 @@ actions:
   - confirm-sweep
 tasks:
   - { action: finish-recovery, severity: important }
-health_checks: [explorer, node, index, signer, funding, claims]
+health_checks: [rpc-reader, explorer, node, index, signer, funding, claims]
 ```

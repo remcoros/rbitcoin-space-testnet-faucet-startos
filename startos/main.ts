@@ -1,8 +1,14 @@
 import { FileHelper } from '@start9labs/start-sdk'
 import * as fs from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
 import { sdk } from './sdk'
 import { i18n } from './i18n'
-import { store, requireSettings, canSignIn } from './fileModels/store.json'
+import {
+  store,
+  requireSettings,
+  payoutsEnabled,
+  webClient,
+} from './fileModels/store.json'
 import { checkIndex, checkNode, signerChecks } from './health'
 import {
   claimsSocket,
@@ -10,8 +16,9 @@ import {
   cookiePath,
   nodePackageId,
   nodePorts,
-  nodeVersion,
+  nodeVersions,
   signerBinary,
+  readerPort,
   uiPort,
   walletMount,
   writableDirectory,
@@ -44,11 +51,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .getServiceManifest(
       effects,
       nodePackageId,
-      (m) => m?.version === nodeVersion && m.volumes.includes('public'),
+      (m) =>
+        m && nodeVersions.includes(m.version) && m.volumes.includes('public'),
     )
     .const()
   if (!supported)
-    return nodeFailure(i18n('Install rbitcoin Testnet5') + ' ' + nodeVersion)
+    return nodeFailure(
+      i18n('Install rbitcoin Testnet5') + ' ' + nodeVersions.join(' / '),
+    )
 
   const address = (hostId: keyof typeof nodePorts) =>
     sdk.host
@@ -87,17 +97,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
       min_age_months: policy.min_age_months,
       version,
       identity_key,
-      github,
-      discord,
-      x,
+      github: webClient(github),
+      discord: webClient(discord),
+      x: webClient(x),
       socket: claimsSocket,
     }),
     configure('signer', {
-      enabled:
-        settings.enabled &&
-        !settings.recovery &&
-        !settings.retired &&
-        canSignIn(settings),
+      enabled: payoutsEnabled(settings),
       recovery: settings.recovery,
       retired: settings.retired,
       maintenance: policy.maintenance,
@@ -117,6 +123,14 @@ export const main = sdk.setupMain(async ({ effects }) => {
       admin_socket: '/admin/admin.sock',
     }),
   ])
+  const nodeMount = {
+    dependencyId: nodePackageId,
+    volumeId: 'public' as const,
+    subpath: null,
+    mountpoint: cookieMountpoint,
+    readonly: true,
+    idmap: [{ fromId: 0, toId: 65532 }],
+  }
   const signer = sdk.SubContainer.of(
     effects,
     { imageId: 'faucet' },
@@ -140,18 +154,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
         mountpoint: '/admin',
         readonly: false,
       })
-      .mountDependency({
-        dependencyId: nodePackageId,
-        volumeId: 'public',
-        subpath: null,
-        mountpoint: cookieMountpoint,
-        readonly: true,
-        idmap: [{ fromId: 0, toId: 65532 }],
-      }),
+      .mountDependency(nodeMount),
     'signer',
   )
   // The node replaces its root-owned 0600 cookie by rename. Subscribe through
-  // the directory mount so the explorer receives new credentials on rotation.
+  // the directory mount so the private node health check tracks rotations.
   const cookie = (
     await FileHelper.string((await signer.rootfs) + cookiePath)
       .read()
@@ -159,12 +166,40 @@ export const main = sdk.setupMain(async ({ effects }) => {
   )?.trimEnd()
   if (!cookie || !/^[^:\r\n]+:[^\r\n]+$/.test(cookie))
     return nodeFailure(i18n('Check Testnet5 RPC and credentials'))
-  const split = cookie.indexOf(':')
+  // The explorer receives only this per-launch loopback credential. The
+  // separate reader has no settings, wallet, claims or admin mount.
+  const readerPassword = randomBytes(32).toString('hex')
   const ip = await sdk.getContainerIp(effects).const()
   const site =
     'http://' + (ip.includes(':') ? '[' + ip + ']' : ip) + ':' + uiPort
   const checks = signerChecks(settings)
   return sdk.Daemons.of(effects)
+    .addDaemon('rpc-reader', {
+      subcontainer: sdk.SubContainer.of(
+        effects,
+        { imageId: 'faucet' },
+        sdk.Mounts.of().mountDependency(nodeMount),
+        'rpc-reader',
+      ),
+      exec: {
+        command: [signerBinary, 'rpc-reader'],
+        env: {
+          NODE_RPC: rpcUrl.origin,
+          NODE_COOKIE: cookiePath,
+          READER_PORT: String(readerPort),
+          READER_PASSWORD: readerPassword,
+        },
+      },
+      ready: {
+        display: i18n('Explorer RPC listener'),
+        fn: () =>
+          sdk.healthCheck.checkPortListening(effects, readerPort, {
+            successMessage: i18n('Explorer RPC listener'),
+            errorMessage: i18n('Check the explorer RPC connection'),
+          }),
+      },
+      requires: [],
+    })
     .addDaemon('explorer', {
       subcontainer: sdk.SubContainer.of(
         effects,
@@ -207,10 +242,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
             : {}),
           DATA_DIR: '/data',
           FAUCET_CONFIG: '/settings/web.json',
-          TESTNET5_RPC_HOST: rpcUrl.hostname.replace(/^\[|\]$/g, ''),
-          TESTNET5_RPC_PORT: rpcUrl.port || '80',
-          TESTNET5_RPC_USER: cookie.slice(0, split),
-          TESTNET5_RPC_PASSWORD: cookie.slice(split + 1),
+          TESTNET5_RPC_HOST: '127.0.0.1',
+          TESTNET5_RPC_PORT: String(readerPort),
+          TESTNET5_RPC_USER: 'explorer',
+          TESTNET5_RPC_PASSWORD: readerPassword,
           TESTNET5_ELECTRUM_ADDR: electrum,
           TESTNET5_ESPLORA_URL: esploraUrl,
           BROADCAST_ENABLED: 'false',
@@ -230,7 +265,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             errorMessage: i18n('Check the explorer logs'),
           }),
       },
-      requires: [],
+      requires: ['rpc-reader'],
     })
     .addDaemon('signer', {
       subcontainer: signer,

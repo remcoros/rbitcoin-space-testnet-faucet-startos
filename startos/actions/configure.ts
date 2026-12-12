@@ -3,12 +3,13 @@ import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import { accountCode, newVersion, validOrigin, validPeer } from '../utils'
 import {
-  changeSettings,
+  bounds,
   defaults,
   policy,
   requireSettings,
   store,
 } from '../fileModels/store.json'
+import { savePaused } from '../admin'
 
 const { InputSpec, Value } = sdk
 const settingsAction = {
@@ -41,7 +42,7 @@ export const ingress = sdk.Action.withInput(
       required: false,
       default: null,
       description: i18n(
-        'Enter the immediate peer. Clear both fields to disable sign-in.',
+        'Enter the immediate peer. To disable sign-in, turn off Cloudflare visitor IPs and clear both fields.',
       ),
     }),
     cloudflare: Value.toggle({
@@ -67,10 +68,14 @@ export const ingress = sdk.Action.withInput(
       throw new Error(
         i18n('Enter a lowercase HTTPS origin without a path and one proxy IP.'),
       )
-    await changeSettings(effects, () => ({ origin, proxy, cloudflare }))
+    const title = await savePaused(effects, () => ({
+      origin,
+      proxy,
+      cloudflare,
+    }))
     return {
       version: '1',
-      title: i18n('Payouts paused'),
+      title,
       message: null,
       result: null,
     }
@@ -109,26 +114,21 @@ export function provider(name: 'github' | 'discord' | 'x') {
     }),
     async ({ effects, input }) => {
       const { client_id, client_secret, remove } = input
-      if (remove) {
-        await changeSettings(effects, () => ({ [name]: null }))
-      } else {
-        if (
-          !client_id ||
+      if (
+        !remove &&
+        (!client_id ||
           !client_secret ||
           client_id.includes(':') ||
           !/^[!-~]+$/.test(client_id) ||
-          !/^[!-~]+$/.test(client_secret)
-        )
-          throw new Error(
-            i18n('Enter both credentials or remove this provider.'),
-          )
-        await changeSettings(effects, () => ({
-          [name]: { client_id, client_secret },
-        }))
-      }
+          !/^[!-~]+$/.test(client_secret))
+      )
+        throw new Error(i18n('Enter both credentials or remove this provider.'))
+      const title = await savePaused(effects, () => ({
+        [name]: remove ? null : { client_id, client_secret },
+      }))
       return {
         version: '1',
-        title: i18n('Payouts paused'),
+        title,
         message: null,
         result: null,
       }
@@ -158,8 +158,9 @@ export const operator = sdk.Action.withInput(
   async () => ({}),
   async ({ effects, input }) => {
     const { id, remove } = input
+    let title: string
     if (remove) {
-      await changeSettings(effects, () => ({ operator: null }))
+      title = await savePaused(effects, () => ({ operator: null }))
     } else {
       if (
         !id ||
@@ -169,13 +170,13 @@ export const operator = sdk.Action.withInput(
         throw new Error(
           i18n('Enter a numeric GitHub ID or remove the exception.'),
         )
-      await changeSettings(effects, (s) => ({
+      title = await savePaused(effects, (s) => ({
         operator: accountCode(id, s.identity_key),
       }))
     }
     return {
       version: '1',
-      title: i18n('Payouts paused'),
+      title,
       message: null,
       result: null,
     }
@@ -192,16 +193,13 @@ const pending = FileHelper.json(
   }),
 )
 function field(
-  key: keyof Omit<typeof defaults, 'maintenance'>,
+  key: keyof typeof bounds,
   name: string,
-  min: number,
-  max: number,
   units: string | null = null,
 ) {
   return Value.number({
     name,
-    min,
-    max,
+    ...bounds[key],
     units,
     default: defaults[key],
     required: true,
@@ -220,41 +218,19 @@ export const previewPolicy = sdk.Action.withInput(
     ),
   },
   InputSpec.of({
-    payout: field(
-      'payout',
-      i18n('Payout per claim'),
-      1000,
-      100_000_000,
-      'sats',
-    ),
-    limit: field('limit', i18n('Payouts per rolling 24 hours'), 1, 10_000),
-    repeat_days: field('repeat_days', i18n('Days between claims'), 0, 36_500),
+    payout: field('payout', i18n('Payout per claim'), 'sats'),
+    limit: field('limit', i18n('Payouts per rolling 24 hours')),
+    repeat_days: field('repeat_days', i18n('Days between claims')),
     min_age_months: field(
       'min_age_months',
       i18n('Minimum account age in months'),
-      0,
-      1200,
     ),
     max_chain: field(
       'max_chain',
       i18n('Unconfirmed payouts per funding output'),
-      1,
-      64,
     ),
-    max_fee_rate: field(
-      'max_fee_rate',
-      i18n('Maximum fee rate'),
-      1,
-      1000,
-      'sat/vB',
-    ),
-    max_fee: field(
-      'max_fee',
-      i18n('Maximum fee per transaction'),
-      1,
-      1_000_000,
-      'sats',
-    ),
+    max_fee_rate: field('max_fee_rate', i18n('Maximum fee rate'), 'sat/vB'),
+    max_fee: field('max_fee', i18n('Maximum fee per transaction'), 'sats'),
     maintenance: Value.toggle({
       name: i18n('Prepare reserve outputs automatically'),
       default: defaults.maintenance,
@@ -317,14 +293,14 @@ export const savePolicy = sdk.Action.withInput(
     const review = await pending.read().once()
     if (!review || input.token !== review.token || Date.now() >= review.expires)
       throw new Error(i18n('Preview the policy again.'))
-    await changeSettings(
+    const title = await savePaused(
       effects,
       () => ({ policy: review.policy }),
       review.version,
     )
     return {
       version: '1',
-      title: i18n('Payouts paused'),
+      title,
       message: null,
       result: null,
     }

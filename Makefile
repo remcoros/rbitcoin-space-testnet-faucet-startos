@@ -1,7 +1,7 @@
 ARCHES := x86 arm
 PLATFORMS ?= linux/amd64,linux/arm64
 FORK ?= ../rbitcoin-space
-FORK_REVISION := 991f3f3b3494ba0a2fd8b82c6f7da7703a9a1f1d
+FORK_REVISION := 8e75e56ff3f923712aa97d6789bdfc4d99bc4937
 
 include node_modules/@start9labs/start-sdk/s9pk.mk
 

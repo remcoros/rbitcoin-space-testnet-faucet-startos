@@ -29,6 +29,8 @@ By default everyone behind the same proxy shares the explorer’s limits on requ
 
 Sign-in makes outbound connections to the selected providers. If you use a tunnel to hide your server’s address, route outbound traffic through a suitable gateway too.
 
+If an older configuration used a multicast proxy address, sign-in and spending stay off after an update or restore. Use **Configure HTTPS** to enter the correct origin and the direct proxy's unicast IP. Test sign-in before enabling payouts.
+
 ## Managing payments
 
 **Preview payout policy** shows the maximum amount recipients could receive in a rolling day at the new settings. Copy the code into **Save payout policy** within ten minutes. Saving settings pauses payments and signs visitors out.

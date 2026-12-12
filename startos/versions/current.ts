@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '0.6.0:2',
+  version: '0.6.0:3',
   releaseNotes: {
     en_US:
-      'Builds now use a pinned faucet revision on both architectures. The package links directly to the faucet guide.',
+      'Checks existing payments before retrying, recovers confirmed change from older backups and confirms when payouts have paused. The explorer now has read-only access to the node.',
     es_ES:
-      'Las compilaciones de ambas arquitecturas usan una revisión fija del faucet. El paquete enlaza directamente a la guía del faucet.',
+      'Se comprueban los pagos antes de reintentarlos, se recupera el cambio confirmado de copias anteriores y se confirma la pausa de los pagos. El explorador solo tiene acceso de lectura al nodo.',
     de_DE:
-      'Beide Architekturen verwenden denselben festgelegten Quellstand. Das Paket verlinkt direkt auf die Faucet-Anleitung.',
+      'Prüft Zahlungen vor einem erneuten Versuch, erkennt bestätigtes Wechselgeld aus älteren Sicherungen und bestätigt die Auszahlungspause. Der Explorer hat nur Lesezugriff auf den Node.',
     pl_PL:
-      'Obie architektury korzystają z tej samej ustalonej wersji kodu. Pakiet zawiera bezpośredni odnośnik do instrukcji Testnet5 Faucet.',
+      'Sprawdza płatności przed ponowną próbą, odzyskuje potwierdzoną resztę ze starszych kopii zapasowych i potwierdza wstrzymanie wypłat. Eksplorator ma dostęp do węzła tylko do odczytu.',
     fr_FR:
-      'Les deux architectures utilisent la même révision du code. Le paquet renvoie directement au guide de Testnet5 Faucet.',
+      'Les paiements sont vérifiés avant chaque nouvelle tentative. Le service retrouve la monnaie confirmée après restauration d’une ancienne sauvegarde et confirme la suspension des paiements. L’explorateur accède au nœud en lecture seule.',
   },
   migrations: {
     up: async () => {},

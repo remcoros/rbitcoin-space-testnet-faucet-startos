@@ -1,7 +1,7 @@
 import { FileHelper, z, type T } from '@start9labs/start-sdk'
 import { sdk } from '../sdk'
 import { i18n } from '../i18n'
-import { newVersion, validOrigin, validPeer } from '../utils'
+import { newVersion, validOrigin, validPeer, validStoredPeer } from '../utils'
 
 const credential = z.string().regex(/^[!-~]{1,512}$/)
 const client = z
@@ -59,7 +59,7 @@ const schema = z.looseObject({
   policy,
   operator: code.nullable(),
   origin: z.string().refine(validOrigin).nullable(),
-  proxy: z.string().refine(validPeer).nullable(),
+  proxy: z.string().refine(validStoredPeer).nullable(),
   cloudflare: z.boolean().default(false),
   github: client,
   discord: client,
@@ -67,9 +67,25 @@ const schema = z.looseObject({
 })
 
 export type Settings = z.infer<typeof schema>
+
+// Keep recovery and Configure HTTPS usable for older stores. Never pass a
+// multicast peer to either daemon or resume spending with that configuration.
+const readableSettings = schema.transform((value): Settings => {
+  if (value.proxy && !validPeer(value.proxy)) {
+    return {
+      ...value,
+      enabled: false,
+      origin: null,
+      proxy: null,
+      cloudflare: false,
+    }
+  }
+  return value
+})
+
 export const store = FileHelper.json(
   { base: sdk.volumes.startos, subpath: 'store.json' },
-  schema,
+  readableSettings,
 )
 
 export function requireSettings(value: Settings | null) {

@@ -56,15 +56,24 @@ const invalidPeers = new BlockList()
 invalidPeers.addAddress('0.0.0.0')
 invalidPeers.addAddress('255.255.255.255')
 invalidPeers.addAddress('::', 'ipv6')
-invalidPeers.addSubnet('224.0.0.0', 4)
-invalidPeers.addSubnet('ff00::', 8, 'ipv6')
+const multicast = new BlockList()
+multicast.addSubnet('224.0.0.0', 4)
+multicast.addSubnet('ff00::', 8, 'ipv6')
 
-export function validPeer(value: string) {
+// Earlier packages allowed multicast addresses in stored settings.
+export function validStoredPeer(value: string) {
   const family = isIP(value)
   return (
     family !== 0 &&
     !value.includes('%') &&
     !invalidPeers.check(value, family === 6 ? 'ipv6' : 'ipv4')
+  )
+}
+
+export function validPeer(value: string) {
+  return (
+    validStoredPeer(value) &&
+    !multicast.check(value, isIP(value) === 6 ? 'ipv6' : 'ipv4')
   )
 }
 

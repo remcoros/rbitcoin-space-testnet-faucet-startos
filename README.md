@@ -64,6 +64,8 @@ The web process has no mount for the node cookie, wallet, management socket or S
 
 The package seeds `startos/store.json` once. Actions update it atomically, change the configuration version and pause payouts unless explicitly enabling them. Missing or invalid installation secrets prevent normal startup. Restore a consistent backup instead of replacing a lost key. Avoid hand edits.
 
+If an older installation stored a multicast proxy address, the package disables sign-in, Cloudflare visitor IP handling and spending. Use **Configure HTTPS** to supply the direct proxy's unicast IP. Wallet data and provider credentials are preserved.
+
 A preview writes `runtime/policy-review.json` with proposed limits, the current configuration version and an expiring confirmation code. A newer preview replaces it. The signer keeps sweep approvals in memory.
 
 Startup regenerates `web.json` with the origin, trusted peer, provider credentials, identity key, age rule, displayed policy and claim socket. It regenerates `signer.json` separately with spending controls, account exception, node addresses, wallet and socket paths. Manual changes to these files are lost. The explorer reads its site, node and logging options from the environment at launch.

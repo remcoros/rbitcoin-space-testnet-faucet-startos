@@ -1,0 +1,67 @@
+import { createHmac, randomBytes } from 'node:crypto'
+import * as fs from 'node:fs/promises'
+import { isIP } from 'node:net'
+import { sdk } from './sdk'
+
+export const uiPort = 8086
+export const nodePackageId = 'rbitcoin-testnet5'
+export const nodeVersion = '0.10.2:0'
+export const nodePorts = { rpc: 18352, electrum: 50005, esplora: 3005 }
+export const cookieMountpoint = '/mnt/rbitcoin-testnet5'
+export const cookiePath = cookieMountpoint + '/.cookie'
+export const claimsSocket = '/run/faucet/claims.sock'
+export const signerBinary = '/usr/local/bin/faucet-signer'
+export const walletMount = {
+  volume: sdk.volumes.wallet,
+  subpath: null,
+  mountpoint: '/wallet',
+  readonly: false,
+}
+export const testnet5Genesis =
+  '00000000000008c1637e7d3252dc1c333d4546fd6fff6a474b200d674a91d497'
+
+export function newVersion() {
+  return randomBytes(16).toString('hex')
+}
+
+export function accountCode(id: string, key: string) {
+  return createHmac('sha256', Buffer.from(key, 'hex'))
+    .update('faucet-v1\0github\0' + id)
+    .digest('hex')
+}
+
+export function validOrigin(value: string) {
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:' || url.origin !== value || url.port === '0')
+      return false
+    // Keep this in sync with the explorer's SITE_URL parser. The URL API
+    // alone accepts labels which would prevent the explorer from starting.
+    const host = url.hostname
+    if (host.startsWith('[')) return isIP(host.slice(1, -1)) === 6
+    return (
+      host.length <= 253 &&
+      host
+        .split('.')
+        .every((label) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))
+    )
+  } catch {
+    return false
+  }
+}
+
+export function validPeer(value: string) {
+  if (value.includes('%')) return false
+  const family = isIP(value)
+  if (family === 6) {
+    const normalized = new URL('http://[' + value + ']').hostname
+    return !['[::]', '[::ffff:0:0]', '[::ffff:ffff:ffff]'].includes(normalized)
+  }
+  return family === 4 && !['0.0.0.0', '255.255.255.255'].includes(value)
+}
+
+export async function writableDirectory(path: string) {
+  await fs.mkdir(path, { recursive: true, mode: 0o700 })
+  await fs.chown(path, 65532, 65532)
+  await fs.chmod(path, 0o700)
+}

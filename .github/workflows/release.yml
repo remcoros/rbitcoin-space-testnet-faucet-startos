@@ -6,7 +6,18 @@ on:
       - 'v*.*'
 
 jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require a pinned public faucet image
+        run: .github/check-image.sh
   release:
+    needs: image
     uses: Start9Labs/start-technologies/.github/workflows/release.yml@master
     secrets:
       DEV_KEY: ${{ secrets.DEV_KEY }}

@@ -6,7 +6,7 @@
 
 > Everything not listed in this document follows the upstream explorer. See the Documentation section of `instructions.md` for the upstream guides.
 
-This package runs the [rbitcoin.space faucet fork](https://github.com/remcoros/rbitcoin-space) as a Testnet5 explorer with an isolated wallet. It has a separate service ID and data from the standalone explorer.
+This package runs the [rbitcoin.space faucet fork](https://github.com/remcoros/rbitcoin-space/tree/testnet5-faucet) as a Testnet5 explorer with an isolated wallet. It has a separate service ID and data from the standalone explorer.
 
 ## Table of Contents
 
@@ -27,7 +27,20 @@ The sections below cover the operator controls and the package's runtime contrac
 
 ## Image and Container Runtime
 
-Both subcontainers run as UID and GID 65532 from the same x86_64 or aarch64 image. For local builds run `npm_config_allow_git=all npm ci`, then `make image` and `make x86 arm` in this directory. The image target archives the exact `FORK_REVISION` from the sibling `../rbitcoin-space` checkout and uses Docker Buildx to export `faucet.oci.tar` locally. Both architectures carry that revision in the image label. Set `FORK` to choose another checkout and `PLATFORMS=linux/amd64` for an x86-only build. Use `make image-dev` only for local experiments with uncommitted changes. It replaces the archive and marks the image revision as unknown. Rebuild with `make image` before packaging the pinned revision. The SDK consumes the archive without a registry.
+The explorer and signer share an image and run as UID and GID 65532 in separate containers. The [image specification](startos/manifest/image.json) pins the application commit. The [faucet guide](https://github.com/remcoros/rbitcoin-space/blob/testnet5-faucet/docs/FAUCET.md) covers the trust boundary and payment recovery.
+
+Build inside a [StartOS packaging workspace](https://docs.start9.com/packaging/environment-setup.html) with Git, jq and Docker Buildx. For both platforms on an x86 host, run the following in the package directory.
+
+```sh
+npm_config_allow_git=all npm ci
+make x86 arm
+```
+
+For one platform, use `make x86` or `make arm`. An ARM host builds ARM natively. Use a Buildx builder with the OCI exporter.
+
+With `ociLayout` selected, Make archives the exact commit from `../rbitcoin-space` or fetches that commit into a temporary directory if missing. Set `FORK` to use a different local checkout. Buildx writes `faucet.oci.tar` and records the commit on each platform. `make image` builds just this archive. `make image-dev` builds the local working tree into `faucet-dev.oci.tar`, which the package never consumes.
+
+Release builds select a public GHCR image by digest. The tag workflow verifies anonymous access, the index digest and the source commit on both architectures before the package build can use the signing key. See [UPDATING.md](UPDATING.md) for the switch to a published image.
 
 - `explorer` uses the image entrypoint, `/usr/local/bin/rbitcoin-space`, to serve Solid assets, explorer requests, sign-in, claims and receipts.
 - `signer` runs `/usr/local/bin/faucet-signer`. It owns the wallet and journal. The daemons have independent readiness checks and no startup ordering between them. The signer may restart without taking explorer browsing down.
@@ -117,12 +130,12 @@ Restore changes the configuration version, pauses spending and blocks automatic 
 
 ## Limitations and Differences
 
-This is a Testnet5-only development package. Validate it on the target server before accepting deposits.
+This service supports only Testnet5. Validate it on the target server before accepting deposits.
 
 1. It cannot verify that a proxy IP identifies only the tunnel. Check ingress isolation separately before enabling sign-in.
 2. The operator must confirm there is only one active signer across hosts. A local wallet lock cannot detect a restored copy elsewhere.
 3. Per-provider account checks depend on the web process. The signer enforces amounts, global limits and transaction policy independently.
-4. The local archive requires a prepared fork checkout. No release image is published or selected by this configuration.
+4. A source build needs the pinned application commit locally or on GitHub. The standalone explorer image lacks the faucet signer.
 
 ## Quick Reference for AI Consumers
 
@@ -130,7 +143,7 @@ These identifiers match the package's runtime definitions.
 
 ```yaml
 package_id: rbitcoin-space-testnet-faucet
-image: faucet.oci.tar
+image_specification: startos/manifest/image.json
 architectures: [x86_64, aarch64]
 subcontainers: [explorer, signer, wallet-init]
 volumes:

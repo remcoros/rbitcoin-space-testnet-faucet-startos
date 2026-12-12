@@ -4,6 +4,7 @@
 
 ## Documentation
 
+- [Faucet guide](https://github.com/remcoros/rbitcoin-space/blob/testnet5-faucet/docs/FAUCET.md) — wallet isolation, payout rules and recovery.
 - [rbitcoin.space explorer documentation](https://github.com/smolcars/rbitcoin-space/tree/master/docs) — explorer features, API and storage.
 
 ## Getting set up

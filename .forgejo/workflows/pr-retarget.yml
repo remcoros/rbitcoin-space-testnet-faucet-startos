@@ -4,6 +4,8 @@ name: Retarget Build
   pull_request:
     types:
       - edited
+    branches:
+      - main
 permissions: {}
 concurrency:
   group: package-build-${{ github.event.changes.base && github.event.pull_request.number || format('metadata-{0}', github.event.pull_request.number) }}

@@ -3,6 +3,7 @@ name: Retarget Build
 on:
   pull_request:
     types: [edited]
+    branches: ['main']
 
 permissions: {}
 

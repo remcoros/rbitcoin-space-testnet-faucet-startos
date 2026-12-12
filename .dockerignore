@@ -6,3 +6,15 @@ javascript
 ncc-cache
 docker-images
 *.s9pk
+/.backups/
+/wallet/
+/runtime/
+**/.env*
+**/.cookie
+**/wallet.key
+**/*.sqlite*
+**/store.json
+**/signer.json
+**/web.json
+**/*.pem
+/*.oci.tar*

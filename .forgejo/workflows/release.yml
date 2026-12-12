@@ -5,7 +5,18 @@ name: Release
     tags:
       - v*.*
 jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: https://github.com/actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require a pinned public faucet image
+        run: .github/check-image.sh
   release:
+    needs: image
     uses: https://github.com/Start9Labs/start-technologies/.forgejo/workflows/release.yml@master
     secrets:
       DEV_KEY: ${{ secrets.DEV_KEY }}

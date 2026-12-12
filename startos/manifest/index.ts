@@ -1,4 +1,5 @@
 import { setupManifest } from '@start9labs/start-sdk'
+import image from './image.json'
 import { long, short } from './i18n'
 
 export const manifest = setupManifest({
@@ -8,13 +9,14 @@ export const manifest = setupManifest({
   packageRepo:
     'https://github.com/remcoros/rbitcoin-space-testnet-faucet-startos',
   upstreamRepo: 'https://github.com/remcoros/rbitcoin-space',
-  marketingUrl: 'https://github.com/remcoros/rbitcoin-space',
+  marketingUrl:
+    'https://github.com/remcoros/rbitcoin-space/tree/testnet5-faucet',
   donationUrl: null,
   description: { short, long },
   volumes: ['startos', 'wallet', 'history', 'runtime'],
   images: {
     faucet: {
-      source: { ociLayout: { path: './faucet.oci.tar' } },
+      source: image.source,
       arch: ['x86_64', 'aarch64'],
     },
   },

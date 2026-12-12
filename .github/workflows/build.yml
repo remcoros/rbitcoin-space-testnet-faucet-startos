@@ -2,9 +2,12 @@ name: Build
 
 on:
   workflow_dispatch:
+  push:
+    branches: ['main']
+    paths-ignore: ['*.md']
   pull_request:
     types: [opened, synchronize, reopened]
-    branches: ['master']
+    branches: ['main']
     paths-ignore: ['*.md']
 
 permissions: {}

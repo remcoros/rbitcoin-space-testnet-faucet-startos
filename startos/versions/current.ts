@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '0.6.0:1',
+  version: '0.6.0:2',
   releaseNotes: {
     en_US:
-      'Fixed GitHub sign-in, added provider icons and shortened the claim rules.',
+      'Builds now use a pinned faucet revision on both architectures. The package links directly to the faucet guide.',
     es_ES:
-      'Se corrigió el inicio de sesión con GitHub, se añadieron los iconos de los proveedores y se resumieron las reglas para solicitar monedas.',
+      'Las compilaciones de ambas arquitecturas usan una revisión fija del faucet. El paquete enlaza directamente a la guía del faucet.',
     de_DE:
-      'Die Anmeldung mit GitHub wurde korrigiert, Anbietersymbole wurden hinzugefügt und die Auszahlungsregeln gekürzt.',
+      'Beide Architekturen verwenden denselben festgelegten Quellstand. Das Paket verlinkt direkt auf die Faucet-Anleitung.',
     pl_PL:
-      'Poprawiono logowanie przez GitHub, dodano ikony dostawców i skrócono opis zasad wypłat.',
+      'Obie architektury korzystają z tej samej ustalonej wersji kodu. Pakiet zawiera bezpośredni odnośnik do instrukcji kranu.',
     fr_FR:
-      'Correction de la connexion avec GitHub, ajout des icônes des fournisseurs et simplification du texte des conditions de demande.',
+      'Les deux architectures utilisent la même révision du code. Le paquet renvoie directement au guide du robinet.',
   },
   migrations: {
     up: async ({ effects }) => {},

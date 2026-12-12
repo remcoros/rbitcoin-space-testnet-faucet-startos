@@ -36,7 +36,7 @@ npm_config_allow_git=all npm ci
 make x86 arm
 ```
 
-For one platform, use `make x86` or `make arm`. An ARM host builds ARM natively. Use a Buildx builder with the OCI exporter.
+For one platform, use `make x86` or `make arm`. An ARM host builds ARM natively. Use a Buildx builder with the OCI exporter and install `flock` (part of util-linux on Linux). Separate Make invocations in the same checkout wait for each other until packaging finishes. Use `make x86 arm` to build both platforms from one image archive.
 
 With `ociLayout` selected, Make archives the exact commit from `../rbitcoin-space` or fetches that commit into a temporary directory if missing. Set `FORK` to use a different local checkout. Buildx writes `faucet.oci.tar` and records the commit on each platform. `make image` builds just this archive. `make image-dev` builds the local working tree into `faucet-dev.oci.tar`, which the package never consumes.
 

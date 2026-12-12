@@ -16,6 +16,8 @@ ncc-cache
 **/*.sqlite*
 **/store.json
 **/signer.json
+**/signer.json.new
 **/web.json
+**/web.json.new
 **/*.pem
 /*.oci.tar*

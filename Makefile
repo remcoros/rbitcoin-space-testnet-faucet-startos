@@ -1,3 +1,15 @@
+GOALS := $(or $(MAKECMDGOALS),all)
+
+# The SDK reads the same OCI archive during ingredient discovery and packing.
+# Hold the checkout lock for the entire invocation, including recursive SDK
+# targets. One combined x86/arm build still needs just one BuildKit run.
+ifneq ($(FAUCET_LOCKED_DIR),$(CURDIR))
+.PHONY: faucet-build $(GOALS)
+$(GOALS): faucet-build ;
+faucet-build:
+	@flock . $(MAKE) --no-print-directory FAUCET_LOCKED_DIR="$(CURDIR)" $(GOALS)
+else
+
 ARCHES := x86 arm
 FORK ?= ../rbitcoin-space
 FORK_URL := https://github.com/remcoros/rbitcoin-space.git
@@ -9,7 +21,6 @@ endif
 
 # CI invokes a single architecture on each native runner. A combined build
 # cross-compiles arm64 on x86. Pass both platforms to the same BuildKit run.
-GOALS := $(or $(MAKECMDGOALS),all)
 ifeq ($(filter-out x86 x86_64 arch/x86_64 %_x86_64.s9pk,$(GOALS)),)
 PLATFORMS := linux/amd64
 else ifeq ($(filter-out arm arm64 aarch64 arch/aarch64 %_aarch64.s9pk,$(GOALS)),)
@@ -28,7 +39,7 @@ endif
 
 .PHONY: image image-dev
 image:
-	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp" faucet.oci.tar.new' EXIT; \
+	@set -eu; tmp=$$(mktemp -d ./faucet.oci.tar.build.XXXXXXXX); trap 'rm -rf "$$tmp"' EXIT; \
 		repo="$(FORK)"; rev="$(FORK_REVISION)"; \
 		if ! git -C "$$repo" cat-file -e "$$rev^{commit}" 2>/dev/null; then \
 			repo="$$tmp/source"; \
@@ -38,9 +49,11 @@ image:
 		test "$$(git -C "$$repo" rev-parse --verify "$$rev^{commit}")" = "$$rev"; \
 		git -C "$$repo" archive --format=tar "$$rev" > "$$tmp/context.tar"; \
 		docker buildx build --platform "$(PLATFORMS)" --build-arg SOURCE_REVISION="$$rev" \
-			--provenance=false --output type=oci,dest=./faucet.oci.tar.new - < "$$tmp/context.tar"; \
-		mv faucet.oci.tar.new faucet.oci.tar
+			--provenance=false --output "type=oci,dest=$$tmp/image.tar" - < "$$tmp/context.tar"; \
+		mv "$$tmp/image.tar" faucet.oci.tar
 
 # Never feed an uncommitted source tree into a pinned package build.
 image-dev:
 	docker buildx build --platform "$(PLATFORMS)" --output type=oci,dest=./faucet-dev.oci.tar "$(FORK)"
+
+endif

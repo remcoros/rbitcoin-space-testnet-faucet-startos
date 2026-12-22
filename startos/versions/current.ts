@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '0.6.0:3',
+  version: '0.6.0:4',
   releaseNotes: {
     en_US:
-      'Checks existing payments before retrying, recovers confirmed change from older backups and confirms when payouts have paused. The explorer now has read-only access to the node.',
+      'Set the trusted proxy to cloudflared in Configure HTTPS to follow the Cloudflare Tunnel service’s IP address after restarts and updates.',
     es_ES:
-      'Se comprueban los pagos antes de reintentarlos, se recupera el cambio confirmado de copias anteriores y se confirma la pausa de los pagos. El explorador solo tiene acceso de lectura al nodo.',
+      'Usa cloudflared como proxy de confianza en Configurar HTTPS para seguir la dirección IP del servicio Cloudflare Tunnel tras reinicios y actualizaciones.',
     de_DE:
-      'Prüft Zahlungen vor einem erneuten Versuch, erkennt bestätigtes Wechselgeld aus älteren Sicherungen und bestätigt die Auszahlungspause. Der Explorer hat nur Lesezugriff auf den Node.',
+      'Setze den vertrauenswürdigen Proxy unter HTTPS konfigurieren auf cloudflared, damit die IP-Adresse des Cloudflare-Tunnel-Dienstes nach Neustarts und Updates automatisch übernommen wird.',
     pl_PL:
-      'Sprawdza płatności przed ponowną próbą, odzyskuje potwierdzoną resztę ze starszych kopii zapasowych i potwierdza wstrzymanie wypłat. Eksplorator ma dostęp do węzła tylko do odczytu.',
+      'Ustaw zaufane proxy na cloudflared w Konfiguruj HTTPS, aby używać aktualnego adresu IP usługi Cloudflare Tunnel po ponownym uruchomieniu lub aktualizacji.',
     fr_FR:
-      'Les paiements sont vérifiés avant chaque nouvelle tentative. Le service retrouve la monnaie confirmée après restauration d’une ancienne sauvegarde et confirme la suspension des paiements. L’explorateur accède au nœud en lecture seule.',
+      'Choisissez cloudflared comme proxy de confiance dans Configurer HTTPS pour suivre l’adresse IP du service Cloudflare Tunnel après un redémarrage ou une mise à jour.',
   },
   migrations: {
     up: async () => {},

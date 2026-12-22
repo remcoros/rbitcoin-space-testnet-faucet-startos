@@ -12,6 +12,7 @@ import {
 import { checkIndex, checkNode, signerChecks } from './health'
 import {
   claimsSocket,
+  cloudflaredPackageId,
   cookieMountpoint,
   cookiePath,
   nodePackageId,
@@ -20,6 +21,7 @@ import {
   signerBinary,
   readerPort,
   uiPort,
+  validPeer,
   walletMount,
   writableDirectory,
 } from './utils'
@@ -80,8 +82,23 @@ export const main = sdk.setupMain(async ({ effects }) => {
     )
 
   const settings = requireSettings(await store.read().const(effects))
-  const { identity_key, version, origin, proxy, github, discord, x, policy } =
-    settings
+  const { identity_key, version, origin, github, discord, x, policy } = settings
+  const followsCloudflared = settings.proxy === cloudflaredPackageId
+  let proxy = settings.proxy
+  if (followsCloudflared) {
+    // Authenticate the incoming socket peer using the live package IP.
+    // Drop trust when the package is removed.
+    const installed = await sdk
+      .getServiceManifest(effects, cloudflaredPackageId, (m) => Boolean(m))
+      .const()
+    const ip = installed
+      ? await sdk
+          .getContainerIp(effects, { packageId: cloudflaredPackageId })
+          .const()
+      : null
+    proxy = ip && validPeer(ip) ? ip : null
+  }
+  const runtimeSettings = { ...settings, proxy }
   const rpcUrl = new URL('http://' + rpc)
   const esploraUrl = 'http://' + esplora
   const { runtime, history } = sdk.volumes
@@ -90,8 +107,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
     writableDirectory(runtime.subpath('claims')),
     writableDirectory(runtime.subpath('admin')),
     configure('web', {
-      origin,
-      proxy,
+      origin: proxy ? origin : null,
+      proxy: origin ? proxy : null,
       payout: policy.payout,
       repeat_days: policy.repeat_days,
       min_age_months: policy.min_age_months,
@@ -103,7 +120,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       socket: claimsSocket,
     }),
     configure('signer', {
-      enabled: payoutsEnabled(settings),
+      enabled: payoutsEnabled(runtimeSettings),
       recovery: settings.recovery,
       retired: settings.retired,
       maintenance: policy.maintenance,
@@ -172,7 +189,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const ip = await sdk.getContainerIp(effects).const()
   const site =
     'http://' + (ip.includes(':') ? '[' + ip + ']' : ip) + ':' + uiPort
-  const checks = signerChecks(settings)
+  const checks = signerChecks(runtimeSettings)
   return sdk.Daemons.of(effects)
     .addDaemon('rpc-reader', {
       subcontainer: sdk.SubContainer.of(
@@ -297,7 +314,18 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .addHealthCheck('claims', {
       ready: {
         display: i18n('Claim availability'),
-        fn: checks.claims,
+        fn:
+          followsCloudflared &&
+          !proxy &&
+          !settings.recovery &&
+          !settings.retired
+            ? () => ({
+                result: 'failure',
+                message: i18n(
+                  'Start the Cloudflare Tunnel service to restore sign-in.',
+                ),
+              })
+            : checks.claims,
         gracePeriod: 0,
       },
       requires: [],

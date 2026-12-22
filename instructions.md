@@ -12,7 +12,7 @@
 1. Install **rbitcoin Testnet5** version `0.10.2:0` or `0.10.2:1` first. Under **Client APIs**, enable **JSON-RPC**, **Electrum server** and **Esplora REST API**. If the node prompts you, run **Generate RPC credentials**. Under **Indexes**, enable **Address history index**. Wait for the node and index to synchronize.
 2. Open **Testnet5 explorer and faucet**. You can browse without signing in. Use **Faucet** in the navigation to see the current payment amount and availability.
 3. Use a dedicated hostname with a valid HTTPS certificate. Route it to the single website, preserving the Host header, paths, query strings and WebSocket upgrades. Have your proxy replace the forwarded scheme with the actual client scheme. Disable caching and request logging for `/auth/*` and `/testnet5/app/faucet*`.
-4. In **Configure HTTPS**, enter the origin without a trailing slash, such as `https://testnet5.info`, and the IP of the proxy that connects directly to this service. Check that direct clients cannot impersonate the proxy by setting forwarded headers. If you cannot distinguish the proxy from other clients, leave both fields blank.
+4. In **Configure HTTPS**, enter the origin without a trailing slash, such as `https://testnet5.info`. For **Trusted proxy**, enter `cloudflared` if the Cloudflare Tunnel service on this StartOS server connects directly to the faucet. The faucet follows that service's IP when it changes. For another proxy, enter the IP of the proxy that connects directly to the faucet. Check that direct clients cannot impersonate the proxy by setting forwarded headers. If you cannot distinguish the proxy from other clients, leave both fields blank.
 5. Register your sign-in applications with the callbacks below. Keep existing Testnet4 callbacks. Substitute your own origin if different. Use **Configure sign-in** for each provider, then test each sign-in and return to the faucet while payments are still paused.
 6. Use **Inspect funding** to get your Testnet5 deposit address. Make a secure backup before funding. Send test coins, wait for confirmation and check the spendable balance. If the deposit scan is incomplete, check the node's address index limits before accepting more deposits.
 7. Review the limits below. Use **Enable payouts** when you are ready. The service must be able to reach the configured HTTPS site and verify its certificate, sign-in configuration, node and funding.
@@ -29,7 +29,7 @@ By default everyone behind the same proxy shares the explorer’s limits on requ
 
 Sign-in makes outbound connections to the selected providers. If you use a tunnel to hide your server’s address, route outbound traffic through a suitable gateway too.
 
-If an older configuration used a multicast proxy address, sign-in and spending stay off after an update or restore. Use **Configure HTTPS** to enter the correct origin and the direct proxy's unicast IP. Test sign-in before enabling payouts.
+If an older configuration used a multicast proxy address, sign-in and spending stay off after an update or restore. Use **Configure HTTPS** to enter the correct origin and trusted proxy. Test sign-in before enabling payouts.
 
 ## Managing payments
 

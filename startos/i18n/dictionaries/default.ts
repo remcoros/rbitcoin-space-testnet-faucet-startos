@@ -3,9 +3,9 @@ const dict = {
   'Configure HTTPS': 0,
   'Use a dedicated host and an isolated proxy. Saving pauses payouts.': 1,
   'Exact HTTPS origin': 2,
-  'Trusted proxy IP': 3,
-  'Enter the immediate peer. To disable sign-in, turn off Cloudflare visitor IPs and clear both fields.': 4,
-  'Enter a lowercase HTTPS origin without a path and one proxy IP.': 5,
+  'Trusted proxy': 3,
+  'Enter cloudflared for the Cloudflare Tunnel service on this server, or enter the direct proxy IP. To disable sign-in, turn off Cloudflare visitor IPs and clear both fields.': 4,
+  'Enter a lowercase HTTPS origin without a path and either cloudflared or one proxy IP.': 5,
   'Payouts paused': 6,
   'Configure sign-in': 7,
   'Replace both credentials or remove this provider. Saving pauses payouts.': 8,
@@ -130,6 +130,7 @@ const dict = {
   'Funds are reserved. Reconcile pending payments': 127,
   'Explorer RPC listener': 128,
   'Check the explorer RPC connection': 129,
+  'Start the Cloudflare Tunnel service to restore sign-in.': 130,
 } as const
 
 export type I18nKey = keyof typeof dict

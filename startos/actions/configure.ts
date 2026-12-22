@@ -1,7 +1,7 @@
 import { FileHelper, z } from '@start9labs/start-sdk'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
-import { accountCode, newVersion, validOrigin, validPeer } from '../utils'
+import { accountCode, newVersion, validOrigin, validProxy } from '../utils'
 import {
   bounds,
   defaults,
@@ -38,11 +38,11 @@ export const ingress = sdk.Action.withInput(
       maxLength: 300,
     }),
     proxy: Value.text({
-      name: i18n('Trusted proxy IP'),
+      name: i18n('Trusted proxy'),
       required: false,
       default: null,
       description: i18n(
-        'Enter the immediate peer. To disable sign-in, turn off Cloudflare visitor IPs and clear both fields.',
+        'Enter cloudflared for the Cloudflare Tunnel service on this server, or enter the direct proxy IP. To disable sign-in, turn off Cloudflare visitor IPs and clear both fields.',
       ),
     }),
     cloudflare: Value.toggle({
@@ -63,10 +63,12 @@ export const ingress = sdk.Action.withInput(
     const { origin, proxy, cloudflare } = input
     if (
       (origin || proxy || cloudflare) &&
-      (!origin || !validOrigin(origin) || !proxy || !validPeer(proxy))
+      (!origin || !validOrigin(origin) || !proxy || !validProxy(proxy))
     )
       throw new Error(
-        i18n('Enter a lowercase HTTPS origin without a path and one proxy IP.'),
+        i18n(
+          'Enter a lowercase HTTPS origin without a path and either cloudflared or one proxy IP.',
+        ),
       )
     const title = await savePaused(effects, () => ({
       origin,

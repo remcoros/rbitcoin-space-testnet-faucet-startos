@@ -5,6 +5,7 @@ import { sdk } from './sdk'
 
 export const uiPort = 8086
 export const readerPort = 18353
+export const cloudflaredPackageId = 'cloudflared'
 export const nodePackageId = 'rbitcoin-testnet5'
 export const nodeVersions = ['0.10.2:0', '0.10.2:1']
 export const nodePorts = { rpc: 18352, electrum: 50005, esplora: 3005 }
@@ -75,6 +76,10 @@ export function validPeer(value: string) {
     validStoredPeer(value) &&
     !multicast.check(value, isIP(value) === 6 ? 'ipv6' : 'ipv4')
   )
+}
+
+export function validProxy(value: string) {
+  return value === cloudflaredPackageId || validPeer(value)
 }
 
 export async function writableDirectory(path: string) {

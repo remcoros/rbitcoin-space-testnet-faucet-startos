@@ -80,7 +80,9 @@ The signer and RPC reader each mount the node's `public` directory read-only at 
 
 `website` is the only interface. It serves HTTP and WebSocket upgrades on port 8086 with a StartOS TLS binding preferring port 8447. HTTP proxy processing is disabled to preserve the tunnel's forwarded scheme. The application requires an exact HTTPS origin, Host and trusted immediate peer for sign-in. A peer shared with untrusted clients is unsuitable.
 
-By default tunnel visitors share the proxy's explorer limits. The optional Cloudflare setting passes only the exact configured IP in `TRUSTED_PROXIES` and selects `CF-Connecting-IP` in `TRUSTED_PROXY_HEADER`. Enable this only after verifying isolation of the immediate peer and that Cloudflare overwrites the header. The trusted client address also determines the limit of 32 pending sign-ins per client. There are 1,024 pending slots in total. The account eligibility rules are unchanged. Both variables are absent when disabled.
+Set the trusted proxy to `cloudflared` when the Cloudflare Tunnel package on the same StartOS server connects directly to the faucet. The wrapper watches that package's container IP in StartOS and reloads the faucet when the address changes. If no address is available, the explorer stays online while sign-in and payouts are disabled. For another direct proxy, enter its unicast IP.
+
+By default tunnel visitors share the proxy's explorer limits. The optional Cloudflare setting passes only the resolved proxy IP in `TRUSTED_PROXIES` and selects `CF-Connecting-IP` in `TRUSTED_PROXY_HEADER`. Enable this only after verifying isolation of the immediate peer and that Cloudflare overwrites the header. The trusted client address also determines the limit of 32 pending sign-ins per client. There are 1,024 pending slots in total. The account eligibility rules are unchanged. Both variables are absent when disabled.
 
 The Rust signer has no network listener. The explorer's public APIs remain accessible without sign-in. Request logging, client address logging, analytics, MCP and general transaction submission are disabled.
 
@@ -94,7 +96,7 @@ All actions are user-only. Settings writes are local and interrupt service brief
 
 | Action | Use and consequences |
 | --- | --- |
-| Configure HTTPS | Set a dedicated origin and exact proxy IP, or clear both with Cloudflare limits off. Repeating updates the settings and pauses payments. |
+| Configure HTTPS | Set a dedicated origin and either `cloudflared` or the direct proxy IP. To disable sign-in, clear both fields with Cloudflare limits off. Saving pauses payouts. |
 | Configure sign-in · GitHub, Discord or X | Replace credentials or remove one provider. Secret fields never prefill. Other providers keep their settings. GitHub must report an empty scope. Missing or broader grants fail before profile lookup. |
 | Set operator account | Replace or remove the single repeat exception. Stores only the keyed account code. Existing history and all other limits remain in force. |
 | Preview payout policy | Stage limits and inspect the resulting total without changing active settings. Repeating replaces the previous code. |

@@ -7,7 +7,8 @@ export const uiPort = 8086
 export const readerPort = 18353
 export const cloudflaredPackageId = 'cloudflared'
 export const nodePackageId = 'rbitcoin-testnet5'
-export const nodeVersions = ['0.10.2:0', '0.10.2:1']
+export const nodeMinimumVersion = '0.10.0:0'
+export const nodeVersionRange = `>=${nodeMinimumVersion}`
 export const nodePorts = { rpc: 18352, electrum: 50005, esplora: 3005 }
 export const cookieMountpoint = '/mnt/rbitcoin-testnet5'
 export const cookiePath = cookieMountpoint + '/.cookie'

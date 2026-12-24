@@ -74,9 +74,9 @@ Startup regenerates `web.json` with the origin, trusted peer, provider credentia
 
 ## Dependencies
 
-**rbitcoin Testnet5** version `0.10.2:0` or `0.10.2:1` is required. The package checks the provider version and exported volume, then resolves the current bridge addresses of `rpc`, `electrum` and `esplora`. Those three checks must be healthy on the node. Enable the script-hash index for address lookups.
+**rbitcoin Testnet5** version `0.10.0:0` or later is required. The package checks the provider version and exported volume, then resolves the current bridge addresses of `rpc`, `electrum` and `esplora`. Those three checks must be healthy on the node. Enable the script-hash index for address lookups.
 
-The signer and RPC reader each mount the node's `public` directory read-only at `/mnt/rbitcoin-testnet5`, mapping the root-owned RPC cookie to UID 65532. StartOS reads the cookie through the signer mount for its private node health check. A reactive read tracks replacements. A missing provider, binding or cookie leaves a failing node check. Both supported node versions use a common RPC credential. The explorer receives only a temporary loopback password. The RPC reader has no wallet, application settings or socket mounts.
+The signer and RPC reader each mount the node's `public` directory read-only at `/mnt/rbitcoin-testnet5`, mapping the root-owned RPC cookie to UID 65532. StartOS reads the cookie through the signer mount for its private node health check. A reactive read tracks replacements. A missing provider, binding or cookie leaves a failing node check. The explorer receives only a temporary loopback password. The RPC reader has no wallet, application settings or socket mounts.
 
 ## Network Access and Interfaces
 

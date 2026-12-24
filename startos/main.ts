@@ -1,4 +1,8 @@
-import { FileHelper } from '@start9labs/start-sdk'
+import {
+  ExtendedVersion,
+  FileHelper,
+  VersionRange,
+} from '@start9labs/start-sdk'
 import * as fs from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { sdk } from './sdk'
@@ -15,9 +19,10 @@ import {
   cloudflaredPackageId,
   cookieMountpoint,
   cookiePath,
+  nodeMinimumVersion,
   nodePackageId,
   nodePorts,
-  nodeVersions,
+  nodeVersionRange,
   signerBinary,
   readerPort,
   uiPort,
@@ -25,6 +30,8 @@ import {
   walletMount,
   writableDirectory,
 } from './utils'
+
+const supportedNodeVersions = VersionRange.parse(nodeVersionRange)
 
 // These private directories are mounted read-only and independently.
 // Never serialize the entire store into either subcontainer.
@@ -50,16 +57,20 @@ export const main = sdk.setupMain(async ({ effects }) => {
     })
   }
   const supported = await sdk
-    .getServiceManifest(
-      effects,
-      nodePackageId,
-      (m) =>
-        m && nodeVersions.includes(m.version) && m.volumes.includes('public'),
-    )
+    .getServiceManifest(effects, nodePackageId, (m) => {
+      if (m?.id !== nodePackageId || !m.volumes.includes('public')) return false
+      try {
+        return ExtendedVersion.parse(m.version).satisfies(supportedNodeVersions)
+      } catch {
+        return false
+      }
+    })
     .const()
   if (!supported)
     return nodeFailure(
-      i18n('Install rbitcoin Testnet5') + ' ' + nodeVersions.join(' / '),
+      i18n('Install rbitcoin Testnet5 ${version} or later', {
+        version: nodeMinimumVersion,
+      }),
     )
 
   const address = (hostId: keyof typeof nodePorts) =>

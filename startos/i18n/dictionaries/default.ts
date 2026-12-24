@@ -103,7 +103,7 @@ const dict = {
   'Testnet5 explorer and faucet': 100,
   'Browse blocks and request test coins': 101,
   'Testnet5 node': 102,
-  'Install rbitcoin Testnet5': 103,
+  'Install rbitcoin Testnet5 ${version} or later': 103,
   'Testnet5 explorer': 104,
   'Explorer is responding': 105,
   'Check the explorer logs': 106,

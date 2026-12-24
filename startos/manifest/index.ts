@@ -5,7 +5,7 @@ import { long, short } from './i18n'
 export const manifest = setupManifest({
   id: 'rbitcoin-space-testnet-faucet',
   title: 'rbitcoin.space Testnet5 Faucet',
-  license: 'MIT',
+  license: 'MIT AND CC-BY-4.0',
   packageRepo:
     'https://github.com/remcoros/rbitcoin-space-testnet-faucet-startos',
   upstreamRepo: 'https://github.com/remcoros/rbitcoin-space',

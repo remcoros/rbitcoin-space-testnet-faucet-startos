@@ -7,6 +7,12 @@
 - [Faucet guide](https://github.com/remcoros/rbitcoin-space/blob/testnet5-faucet/docs/FAUCET.md) — wallet isolation, payout rules and recovery.
 - [rbitcoin.space explorer documentation](https://github.com/smolcars/rbitcoin-space/tree/master/docs) — explorer features, API and storage.
 
+## Before updating
+
+This package requires StartOS 0.4.3 or later. Make a fresh StartOS backup before updating to explorer 0.7.0. It protects the wallet, claim journal, settings and sign-in credentials. Keep the backup private.
+
+The explorer updates its SQLite database on startup. Returning to an older version requires the pre-upgrade faucet backup and matching package. Explorer history can rebuild from an empty volume. To keep the old history for rollback, take a separate copy of the history volume with the faucet stopped.
+
 ## Getting set up
 
 1. Install **rbitcoin Testnet5** version `0.10.2:0` or `0.10.2:1` first. Under **Client APIs**, enable **JSON-RPC**, **Electrum server** and **Esplora REST API**. If the node prompts you, run **Generate RPC credentials**. Under **Indexes**, enable **Address history index**. Wait for the node and index to synchronize.

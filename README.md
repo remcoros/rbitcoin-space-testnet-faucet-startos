@@ -27,7 +27,9 @@ The sections below cover the operator controls and the package's runtime contrac
 
 ## Image and Container Runtime
 
-The explorer, private RPC reader and signer share an image and run as UID and GID 65532 in separate containers. The [image specification](startos/manifest/image.json) pins the application commit. The [faucet guide](https://github.com/remcoros/rbitcoin-space/blob/testnet5-faucet/docs/FAUCET.md) covers the trust boundary and payment recovery.
+The package requires StartOS 0.4.3 or later. The explorer, private RPC reader and signer share an image and run as UID and GID 65532 in separate containers. The [image specification](startos/manifest/image.json) pins the application commit, which includes upstream [rbitcoin.space 0.7.0](https://github.com/smolcars/rbitcoin-space/releases/tag/v0.7.0). The [faucet guide](https://github.com/remcoros/rbitcoin-space/blob/testnet5-faucet/docs/FAUCET.md) covers the trust boundary and payment recovery.
+
+The image includes DB-IP Lite data under CC BY 4.0. Its attribution is installed at `/usr/share/doc/rbitcoin-space/DB-IP.md`. [IP Geolocation by DB-IP](https://db-ip.com/)
 
 Build inside a [StartOS packaging workspace](https://docs.start9.com/packaging/environment-setup.html) with Git, jq and Docker Buildx. For both platforms on an x86 host, run the following in the package directory.
 
@@ -131,6 +133,8 @@ Normal checks allow ten seconds for startup. Missing node prerequisites and the 
 ## Backups and Restore
 
 StartOS copies the complete `wallet` and `startos` volumes with the service stopped. Treat the backup as a spending secret. It includes the wallet, journal, signed transactions, input reservations, payout history, keyed identities, settings and provider credentials. It excludes rebuildable explorer history, the node, runtime files, sockets, approvals and sessions.
+
+Create a StartOS backup before updating. Explorer 0.7.0 upgrades `history/testnet5.sqlite` on first start, from schema 22 to 32 when updating from 0.6.0. The migration is one way. For an older installation, restore the matching pre-upgrade package and faucet backup. Use a separate pre-upgrade copy of the `history` volume taken with the service stopped if you need to preserve that explorer data. An empty `history` volume rebuilds as the explorer runs. Keep other signer copies stopped during recovery.
 
 Restore changes the configuration version, pauses spending and blocks automatic rebroadcast. The signer checks both wallet addresses for confirmed coins. Unconfirmed change always needs a journal match. Unspent change missing from the journal triggers a history warning. This signal can disappear after spending. An incomplete scan blocks completion of recovery. The signer tracks unchecked records for this configuration version across restarts. Reconciliation checks batches. A settings change starts a fresh scan. Review unresolved reservations even when the remaining count is zero. Keep other signer copies stopped. Compare the backup date with later payments and resolve any uncertainty before completing recovery. A stale backup may lack eligibility history that cannot be reconstructed from the chain. Retain the original journal whenever possible.
 
